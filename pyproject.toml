@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "srt-qa"
+version = "0.1.0"
+description = "Subtitle timing quality checks (CPS, line length, gaps, overlaps) for short-form video"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "zseqa-sy" }]
+keywords = ["subtitles", "srt", "vtt", "captions", "qa", "video"]
+
+[project.scripts]
+srt-qa = "srt_qa.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
