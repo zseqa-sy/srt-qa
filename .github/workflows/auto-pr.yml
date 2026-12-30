@@ -1,0 +1,76 @@
+name: Auto-create pull request
+
+on:
+  push:
+    branches:
+      - "codex/**"
+      - "feature/**"
+      - "fix/**"
+      - "chore/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: auto-pr-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  create-or-update-pr:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create a pull request if one does not already exist
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const head = context.ref.replace("refs/heads/", "");
+            const { data: repository } = await github.rest.repos.get({ owner, repo });
+            const base = repository.default_branch;
+
+            if (head === base) {
+              core.info("The head branch is the default branch; skipping PR creation.");
+              return;
+            }
+
+            const { data: existing } = await github.rest.pulls.list({
+              owner,
+              repo,
+              state: "open",
+              head: `${owner}:${head}`,
+              base,
+            });
+
+            if (existing.length > 0) {
+              core.info(`An open PR already exists: #${existing[0].number}`);
+              return;
+            }
+
+            const title = head
+              .replace(/^(codex|feature|fix|chore)\//, "")
+              .replace(/[-_]/g, " ");
+
+            const { data: pr } = await github.rest.pulls.create({
+              owner,
+              repo,
+              head,
+              base,
+              title: `[auto] ${title}`,
+              body: [
+                "## Summary",
+                "- Automatically opened after a push to this branch.",
+                "",
+                "## Validation",
+                "- [ ] GitHub Actions checks pass",
+                "- [ ] Changes reviewed",
+                "",
+                "## Notes",
+                "Please review the diff and CI results before merging.",
+              ].join("\n"),
+              draft: false,
+            });
+
+            core.info(`Created PR #${pr.number}: ${pr.html_url}`);
